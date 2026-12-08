@@ -24,8 +24,9 @@ sub expected {
     return $out;
 }
 
-# Symlink access times may change when the target is read, so read them first.
-my $target = readlink 'tree/link';
+# Reading a directory or a link may update its access time (relatime), which
+# would make both runs differ. Read everything once before comparing.
+expected('tree');
 
 for my $end (';', '+') {
     my ($out, $err, $status) = run_pl('tree', '-exec', 'stat_pl', '{}', $end);

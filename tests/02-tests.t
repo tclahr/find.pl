@@ -41,7 +41,13 @@ same_as_gnu('tree', '-path', '*Sub*');
 same_as_gnu('tree', '-path', 'tree/?ub');
 same_as_gnu('tree', '-ipath', '*SUB/C*');
 
-same_as_gnu('tree', '-type', $_) for 'f', 'd', 'l', 'p', 's', 'b', 'c', 'f,d';
+same_as_gnu('tree', '-type', $_) for 'f', 'd', 'l', 'p', 's', 'b', 'c';
+SKIP: {
+    # Lists of types need GNU find 4.7 or later.
+    my (undef, undef, $unsupported) = run_gnu('tree', '-type', 'f,d');
+    skip 'this GNU find does not accept -type lists', 1 if $unsupported;
+    same_as_gnu('tree', '-type', 'f,d');
+}
 # Devices are given as starting points: in containers /dev entries may be bind
 # mounts, for which GNU find trusts the file type reported by readdir().
 same_as_gnu('/dev/null', '/dev/zero', '-type', $_) for qw(c f);
