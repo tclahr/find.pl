@@ -3,71 +3,73 @@
 
 [![GitHub License](https://img.shields.io/github/license/tclahr/find.pl?color=blue)](https://github.com/tclahr/find.pl/blob/main/LICENSE)
 
-**`find.pl`** is a lightweight, flexible, and powerful command-line utility written in Perl that replicates and extends the behavior of Unix's native `find` command. With support for symbolic link traversal, depth-limited search, advanced expression parsing, and file metadata inspection, it's ideal for power users, sysadmins, and developers needing fine-grained control over file discovery tasks.
-
-## 📖 Overview
-
-`find.pl` is a feature-rich file search tool for Unix-like systems built using Perl. It walks a directory hierarchy, evaluating logical expressions to locate files and directories based on their name, permissions, type, size, and other attributes. It supports a wide range of tests, actions, and logical operators, offering a familiar and powerful alternative to the native `find(1)` command.
-
-## 🚀 Features
-
-- 🔎 **Expression-based matching**: Combine filters like `-name`, `-mtime`, `-size`, and `-perm`.
-- ⛓️ **Symbolic link traversal**: Use `-L` to follow symlinks.
-- 📁 **Depth control**: Limit search with `-maxdepth`.
-- ⚡ **Exec actions**: Run custom commands on matched files using `-exec`.
-- 🧪 **Advanced tests**:
-  - File age: `-atime`, `-mtime`, `-ctime`
-  - Permissions: `-perm`
-  - Ownership: `-nouser`, `-nogroup`
-  - Type: `-type` (e.g. files, directories, symlinks)
-- 📌 **Actions**:
-  - Print to stdout: `-print`, `-print0`
-  - Skip directories: `-prune`
-  - File stats output: custom `stat_pl` helper
+**`find.pl`** implements a commonly used subset of GNU `find` in Perl, for systems where `find` is missing or limited. For the supported options it aims to produce the same output and exit status as GNU `find`. It also has a built-in `stat_pl` command, so file metadata can be collected without creating one process per file.
 
 ## ⚙️ Usage
 
 ```bash
-perl find.pl [-L] [starting-point] [expression]
+perl src/find.pl [-L] [-P] [starting-point...] [expression]
 ```
+
+Run `perl src/find.pl --help` for the full description of each item.
+
+| Kind | Supported |
+|------|-----------|
+| Options | `-L` `-P` |
+| Global options | `-maxdepth` `-mindepth` `-xdev` |
+| Tests | `-name` `-iname` `-path` `-ipath` `-type` `-size` `-perm` `-empty` `-atime` `-ctime` `-mtime` `-amin` `-cmin` `-mmin` `-newer` `-user` `-group` `-nouser` `-nogroup` |
+| Actions | `-print` `-print0` `-prune` `-exec ... ;` `-exec ... {} +` |
+| Operators | `( )` `!` `-not` `-a` `-and` `-o` `-or` |
+
+Anything else is rejected with an error.
 
 ### Examples
 
-**Find all `.log` files modified in the last 2 days:**
-
 ```bash
-perl find.pl /var/log -name "*.log" -mtime -2 -print
+# .log files modified in the last 2 days
+perl src/find.pl /var/log -name "*.log" -mtime -2
+
+# Details of files larger than 10 MiB
+perl src/find.pl /data -type f -size +10M -exec stat_pl {} \;
+
+# Empty directories
+perl src/find.pl . -type d -empty
+
+# Skip .git directories
+perl src/find.pl . -name .git -prune -o -print
 ```
 
-**Find files over 10 MB and display their details:**
+## 📄 stat_pl
 
-```bash
-perl find.pl /data -size +10M -exec stat_pl {} \;
+`-exec stat_pl {} \;` (or `{} +`) is handled inside `find.pl`. It prints one line per file:
+
+```
+0|path[ -> link target]|inode|mode|uid|gid|size|atime|mtime|ctime|0
 ```
 
-**List all empty directories:**
+The fields follow `stat -c "0|%N|%i|%A|%u|%g|%s|%X|%Y|%Z|%W"` without the quotes around names; the birth time is always `0`. Symbolic links are never followed by `stat_pl`. Names containing `|` or newlines are printed as they are.
 
-```bash
-perl find.pl . -type d -empty -print
-```
+## ⚠️ Differences from GNU find
 
-**Search case-insensitively for `.jpg` files under `Pictures`:**
-
-```bash
-perl find.pl ~/Pictures -iname "*.jpg" -print
-```
-
-**Avoid descending into `.git` directories:**
-
-```bash
-perl find.pl . -path "*.git*" -prune -o -print
-```
+- `-perm` accepts octal modes only.
+- Timestamps used by the age tests have a precision of one second.
+- Patterns are matched byte by byte, as GNU `find` does in the `C` locale.
+- Error messages are worded differently.
+- Paths longer than the system's `PATH_MAX` cannot be visited.
+- `-exec ... {} +` may split the paths into a different number of invocations.
 
 ## 🧰 Requirements
 
-- **Perl** version 5.10 or later
-- Compatible with Unix-like environments (Linux, macOS, BSD)
-- No external dependencies (pure Perl)
+- Perl 5.8 or later, core modules only
+- Unix-like system
+
+## 🧪 Tests
+
+The tests run GNU `find` and `find.pl` on the same files and compare the results. Set `GNU_FIND` if GNU `find` is not the `find` in your `PATH`.
+
+```bash
+prove tests/
+```
 
 ## 🤝 Contributing
 
@@ -79,7 +81,7 @@ Contributions are welcome!
 4. Commit and push: `git commit -m "Add your feature"` then `git push origin feature/your-feature`
 5. Open a pull request
 
-If you'd like to suggest improvements or report bugs, feel free to [open an issue](https://github.com/your-username/your-repo/issues).
+If you'd like to suggest improvements or report bugs, feel free to [open an issue](https://github.com/tclahr/find.pl/issues).
 
 ## 📜 License
 
